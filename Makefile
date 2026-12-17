@@ -1,4 +1,4 @@
-.PHONY: all install test coverage lint typecheck scan scan-local crew clean
+.PHONY: all install test coverage lint typecheck scan scan-local crew crew-test crew-verify crew-night clean
 
 SONAR_TOKEN ?=
 SONAR_HOST_URL ?= https://sonarcloud.io
@@ -56,9 +56,17 @@ scan-local:
 		-Dsonar.qualitygate.wait=true \
 		-Dsonar.qualitygate.timeout=600
 
-crew:
-	python -m seshat.crew
+# The night crew is Node.js, not Python. These targets drive it.
+crew-night:
+	node crew/night.mjs
+
+crew-test:
+	node --test crew/night-log.test.mjs
+
+crew-verify:
+	node crew/verify-log.mjs
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache coverage.xml .coverage
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	rm -rf /tmp/seshat-fixer-* /tmp/seshat-test-*

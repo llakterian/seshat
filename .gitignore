@@ -10,7 +10,7 @@ build/
 *.egg-info/
 .coverage
 htmlcov/
-runs/*.jsonl.tmp
+runs/
 .sonarqube/
 node_modules/
 coverage.xml
