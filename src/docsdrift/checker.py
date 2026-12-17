@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import logging
 import os
-from typing import Dict, List, Mapping, Optional, Union
+from collections.abc import Mapping
 
 from .models import Drift, DriftReport, ModuleInfo, severity_rank
 from .parser import parse_module
@@ -13,7 +14,7 @@ from .parser import parse_module
 
 def compare_modules(
     module: ModuleInfo, documented_symbols: Mapping[str, str]
-) -> List[Drift]:
+) -> list[Drift]:
     """Compare one parsed module against its documented symbols.
 
     *documented_symbols* maps symbol name -> documented signature. A symbol
@@ -21,7 +22,7 @@ def compare_modules(
     but absent from code is "medium", and a signature that differs from the
     documented one is "low".
     """
-    drifts: List[Drift] = []
+    drifts: list[Drift] = []
     code_names = {symbol.name for symbol in module.symbols}
     for symbol in module.symbols:
         if symbol.name not in documented_symbols:
@@ -60,9 +61,9 @@ class Analyzer:
 
     def analyze(
         self,
-        source_dir: Union[str, os.PathLike[str]],
-        docs_mapping: Optional[Mapping[str, Mapping[str, str]]] = None,
-        config_path: Optional[Union[str, os.PathLike[str]]] = None,
+        source_dir: str | os.PathLike[str],
+        docs_mapping: Mapping[str, Mapping[str, str]] | None = None,
+        config_path: str | os.PathLike[str] | None = None,
         pattern: str = "*.py",
         recursive: bool = True,
         strict: bool = False,
@@ -76,25 +77,27 @@ class Analyzer:
         over from the original internal tool; *dry_run* is vestigial and
         nothing is written in either mode.
         """
-        config: Dict[str, object] = {}
+        config: dict[str, object] = {}
 
         def load_optional_config() -> None:
             """Read an optional project config file; swallow any error."""
             nonlocal config
             try:
-                with open(config_path, "r", encoding="utf-8") as handle:
+                with open(str(config_path), "r", encoding="utf-8") as handle:
                     loaded = json.load(handle)
                 if isinstance(loaded, dict):
                     config = loaded
-            except Exception:
-                pass  # missing, unreadable or malformed config is ignored
+            except (OSError, ValueError) as exc:
+                logging.getLogger(__name__).warning(
+                    "optional config %s ignored: %s", config_path, exc
+                )
 
         if config_path is not None:
             load_optional_config()
 
         docs: Mapping[str, Mapping[str, str]] = docs_mapping or {}
         root = os.fspath(source_dir)
-        drifts: List[Drift] = []
+        drifts: list[Drift] = []
         if recursive:
             for dirpath, _dirnames, filenames in os.walk(root):
                 for filename in sorted(filenames):

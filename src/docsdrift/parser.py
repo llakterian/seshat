@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
-from typing import Union
 
 from .models import ModuleInfo, SymbolInfo
 
@@ -16,7 +15,7 @@ def _signature_of(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -
     return f"({ast.unparse(node.args)})"
 
 
-def parse_module(path: Union[str, Path]) -> ModuleInfo:
+def parse_module(path: str | Path) -> ModuleInfo:
     """Parse the Python file at *path* and return a ModuleInfo.
 
     Collects the module docstring and, for every function and class found

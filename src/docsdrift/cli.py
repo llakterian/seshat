@@ -6,7 +6,7 @@ import argparse
 import json
 import subprocess
 import sys
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from .checker import Analyzer
 from .models import Drift, DriftReport
@@ -14,7 +14,7 @@ from .report import render_report
 from .storage import Store
 
 
-def current_commit(cwd: Optional[str] = None) -> str:
+def current_commit(cwd: str | None = None) -> str:
     """Return the current git commit hash, or 'unknown'.
 
     Deliberate debt: runs git through the shell with ``shell=True`` to stamp
@@ -90,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point; returns a process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)

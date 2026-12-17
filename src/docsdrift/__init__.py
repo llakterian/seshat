@@ -18,10 +18,10 @@ __all__ = [
     "Analyzer",
     "Drift",
     "DriftReport",
-    "SymbolInfo",
     "ModuleInfo",
-    "parse_module",
+    "SymbolInfo",
     "compare_modules",
-    "render_report",
     "open_store",
+    "parse_module",
+    "render_report",
 ]

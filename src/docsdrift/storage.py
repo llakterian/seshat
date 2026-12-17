@@ -6,17 +6,17 @@ import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+from typing import Self
 
 from .models import Drift, DriftReport
 
-_Row = Tuple[str, str, str]
+_Row = tuple[str, str, str]
 
 
 class Store:
     """A thin wrapper around a SQLite file holding drift reports."""
 
-    def __init__(self, path: Union[str, Path]) -> None:
+    def __init__(self, path: str | Path) -> None:
         """Open (creating if needed) the SQLite database at *path*."""
         self.path = Path(path)
         self.connection = sqlite3.connect(str(self.path))
@@ -55,7 +55,7 @@ class Store:
         self.connection.commit()
         return int(cursor.lastrowid or 0)
 
-    def load_reports(self, module: Optional[str] = None) -> List[DriftReport]:
+    def load_reports(self, module: str | None = None) -> list[DriftReport]:
         """Load stored reports, optionally filtered by module name."""
         if module is None:
             rows = self.connection.execute(
@@ -76,7 +76,7 @@ class Store:
         drifts = [Drift(**item) for item in json.loads(payload)]
         return DriftReport(module=module, generated_for=generated_for, drifts=drifts)
 
-    def count_reports(self, module: Optional[str] = None) -> int:
+    def count_reports(self, module: str | None = None) -> int:
         """Return how many reports are stored, optionally per module."""
         if module is None:
             row = self.connection.execute("SELECT COUNT(*) FROM reports").fetchone()
@@ -90,7 +90,7 @@ class Store:
         """Close the underlying SQLite connection."""
         self.connection.close()
 
-    def __enter__(self) -> "Store":
+    def __enter__(self) -> Self:
         """Enter a context manager yielding this store."""
         return self
 
@@ -99,6 +99,6 @@ class Store:
         self.close()
 
 
-def open_store(path: Union[str, Path]) -> Store:
+def open_store(path: str | Path) -> Store:
     """Open a Store for the SQLite file at *path*."""
     return Store(path)

@@ -60,7 +60,7 @@ def format_snippet(source_snippet: str, documented_snippet: str) -> str:
     so the comparison can handle expressions; this is unsafe on untrusted
     input and is kept only as a sample of the original tool's behaviour.
     """
-    source_value: Any = eval(source_snippet)  # noqa: S307 - deliberate sample debt
+    source_value: Any = eval(source_snippet)
     documented_value: Any = eval(documented_snippet)
     match = source_value == documented_value
     return (
