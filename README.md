@@ -23,7 +23,7 @@ Seshat is the ancient Egyptian goddess of writing, books, records, accounts and 
 
 ## The sample package
 
-The sample package is docsdrift, which lives in src/docsdrift. It is a documentation drift analyzer. It parses a Python module with the ast module, compares the public API against a documentation mapping, and reports three kinds of drift: a symbol in the code that the docs do not mention, a symbol the docs mention that the code does not have, and a documented signature that no longer matches the code.
+The sample package is docsdrift, which lives in src/docsdrift. It is a documentation drift analyzer, with one module per concern: parser.py parses a Python source file into structured symbol data using the ast module, models.py defines the shared data structures, checker.py compares the parsed symbols against the documentation mapping, report.py renders the findings, storage.py persists the results, cache.py skips unchanged modules using a file-content fingerprint, and cli.py is the command line entry point. The analyzer compares the public API against a documentation mapping and reports three kinds of drift: a symbol in the code that the docs do not mention, a symbol the docs mention that the code does not have, and a documented signature that no longer matches the code.
 
 It ships with a pytest suite of 39 tests at 98 percent coverage. The package deliberately keeps some real quality debt: an eval call in the report renderer, a SQL statement built by string formatting in the store, a swallowed exception in the analyzer, and an analyze method with eight parameters. That debt is the work the night crew is there to find and fix, and the point of the sample is that the gate judges real code rather than an empty repository.
 
