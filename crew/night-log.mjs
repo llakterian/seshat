@@ -26,7 +26,15 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, "..");
-export const RUNS_DIR = join(REPO_ROOT, "runs");
+/**
+ * Where the night writes its log, its queue and its reports.
+ *
+ * SESSHAT_RUNS_DIR overrides it. The override exists because test runs and
+ * stub runs must never share this directory with a real night: a stub entry
+ * in the real log makes the crew believe an item is already fixed, and it
+ * will skip real work. This bit was learned the hard way, twice.
+ */
+export const RUNS_DIR = process.env.SESHAT_RUNS_DIR ?? join(REPO_ROOT, "runs");
 
 /** The four roles, in the order the night runs them. */
 export const ROLES = ["scout", "fixer", "gatekeeper", "scribe"];

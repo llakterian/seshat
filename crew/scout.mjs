@@ -8,7 +8,7 @@
  * Scout never changes the code. That is the Fixer's job.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "./night-log.mjs";
 
@@ -123,6 +123,79 @@ export function findDocDrift() {
 }
 
 /**
+ * Scan the package for security debt of a kind worth a human's attention.
+ *
+ * SonarQube is the gate, but a gate is not the whole picture: tonight the
+ * analyzer reported nothing for a store that builds SQL by string
+ * interpolation, which is an injection waiting for a caller. These checks are
+ * deliberately narrow so they do not cry wolf: an f-string handed to execute
+ * that also names a statement, and a call to eval or exec.
+ */
+export function findSecurityDebt() {
+  const items = [];
+  const srcDir = join(REPO_ROOT, "src", "docsdrift");
+  if (!existsSync(srcDir)) return items;
+  let files = [];
+  try {
+    files = readdirSync(srcDir).filter((f) => f.endsWith(".py")).sort();
+  } catch {
+    return items;
+  }
+  for (const file of files) {
+    const path = join("src", "docsdrift", file);
+    let text = "";
+    try {
+      text = readFileSync(join(srcDir, file), "utf8");
+    } catch {
+      continue;
+    }
+    const lines = text.split("\n");
+    // One item per rule per file, not one per hit. The Fixer fixes one item
+    // and a file's sites of the same mistake get fixed in the same edit, so
+    // splitting them would only queue no-op work behind the first fix.
+    const hits = { "seshat:sql-fstring": [], "seshat:eval-use": [] };
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      // Two patterns rather than one class of "not any quote", because SQL
+      // inside a double quoted f-string contains single quotes all the time:
+      // f"VALUES ('{name}', ?)". The body may hold anything except the
+      // delimiter that opened it.
+      const fDouble = /f"[^"]*\{[^}]*\}[^"]*"/.test(line);
+      const fSingle = /f'[^']*\{[^}]*\}[^']*'/.test(line);
+      if ((fDouble || fSingle) && /\b(select|insert|update|delete|where|values)\b/i.test(line)) {
+        hits["seshat:sql-fstring"].push(i + 1);
+      }
+      if (/(^|[^.\w])eval\(/.test(line) && !/^\s*#/.test(line)) {
+        hits["seshat:eval-use"].push(i + 1);
+      }
+    }
+    if (hits["seshat:sql-fstring"].length > 0) {
+      items.push({
+        id: `sec-sql-fstring-${file}`,
+        rule: "seshat:sql-fstring",
+        severity: "CRITICAL",
+        file: path,
+        line: hits["seshat:sql-fstring"][0],
+        message: `SQL is built by string interpolation on ${hits["seshat:sql-fstring"].length === 1 ? "line" : "lines"} ${hits["seshat:sql-fstring"].join(", ")}. A value that reaches the string changes the statement. Use parameterized queries throughout.`,
+        why: "The Gatekeeper's analyzer did not flag this, and a store that interpolates into SQL is an injection waiting for a caller.",
+      });
+    }
+    if (hits["seshat:eval-use"].length > 0) {
+      items.push({
+        id: `sec-eval-${file}`,
+        rule: "seshat:eval-use",
+        severity: "CRITICAL",
+        file: path,
+        line: hits["seshat:eval-use"][0],
+        message: `eval runs whatever string reaches it as code, on ${hits["seshat:eval-use"].length === 1 ? "line" : "lines"} ${hits["seshat:eval-use"].join(", ")}. Replace it with a parser or a fixed lookup.`,
+        why: "The Gatekeeper's analyzer did not flag this. eval is code execution fed by data.",
+      });
+    }
+  }
+  return items;
+}
+
+/**
  * Build the ranked work queue.
  *
  * SonarQube issues come first because they are the ones the gate will fail
@@ -146,6 +219,7 @@ export async function buildWorkQueue(token = process.env.SONAR_TOKEN) {
     };
   });
 
+  items.push(...findSecurityDebt());
   items.push(...findDocDrift());
 
   if (!tests.ok) {

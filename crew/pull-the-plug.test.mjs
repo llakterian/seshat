@@ -33,11 +33,19 @@
  *     node crew/pull-the-plug.test.mjs
  */
 import { spawn } from "node:child_process";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { NightLog, RUNS_DIR } from "./night-log.mjs";
-import { CHECKPOINT_PATH, EFFECTS_PATH, HANG_CONFIG_PATH, JOURNAL_PATH, readEffects } from "./omega-night.mjs";
+
+// The test runs in its own runs directory, set before anything else loads,
+// because every path the crew computes is read from this variable at module
+// load. A test that wrote into the real runs directory would leave stub
+// entries in the real log, and the next real night would skip real work.
+process.env.SESHAT_RUNS_DIR = mkdtempSync(join(tmpdir(), "seshat-ptp-"));
+
+const { NightLog, RUNS_DIR } = await import("./night-log.mjs");
+const { CHECKPOINT_PATH, EFFECTS_PATH, HANG_CONFIG_PATH, JOURNAL_PATH, readEffects } = await import("./omega-night.mjs");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OMEGA_NIGHT = join(HERE, "omega-night.mjs");

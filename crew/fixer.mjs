@@ -95,7 +95,9 @@ export function buildPrompt(item) {
   const sonar = item.rule.startsWith("python:") || item.rule.startsWith("text:") || item.rule.startsWith("web:");
   const source = sonar
     ? "SonarQube Cloud reported this issue."
-    : "The Scout found this while comparing the documentation to the code.";
+    : item.rule.startsWith("seshat:")
+      ? "The Scout's own security scan of the package found this. The quality gate's analyzer did not flag it, so fixing it will not change the gate's verdict, but it is a real finding all the same."
+      : "The Scout found this while comparing the documentation to the code.";
   return [
     `You are the Fixer agent for the Seshat project. Work only inside the current directory.`,
     ``,
