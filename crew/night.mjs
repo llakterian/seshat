@@ -14,12 +14,9 @@
  *     node crew/night.mjs --max-items 2   # two items only
  *     node crew/night.mjs --dry-run       # scout and gate only, no fixes
  */
-import { execFileSync } from "node:child_process";
-import { cpSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { NightLog, WorkQueue, REPO_ROOT } from "./night-log.mjs";
+import { NightLog, WorkQueue } from "./night-log.mjs";
 import { buildWorkQueue } from "./scout.mjs";
-import { applyFix, changedFiles, commitFix, discardWorkspace } from "./fixer.mjs";
+import { applyFix, copyIntoTree, discardWorkspace, restoreTree } from "./fixer.mjs";
 import { runGate } from "./gatekeeper.mjs";
 import { writeReport, crossCheck } from "./scribe.mjs";
 
@@ -119,7 +116,7 @@ export async function runNight(options = {}) {
     // Gatekeeper. The fix is copied into the real tree only for the gate to
     // look at. If the gate refuses, exactly the files the fix touched are put
     // back, so a rejected change leaves no residue in the tree.
-    const fixFiles = copyIn(fix.workspace);
+    const fixFiles = copyIntoTree(fix.workspace);
     const gate = runGate({ skipSonar });
     if (gate.accepted) {
       accepted += 1;
@@ -148,7 +145,7 @@ export async function runNight(options = {}) {
           tail: gate.tests.tail,
         }),
       );
-      restore(fixFiles);
+      restoreTree(fixFiles);
     }
 
     discardWorkspace(fix.workspace);
@@ -173,48 +170,6 @@ export async function runNight(options = {}) {
   };
   log.append("scribe", "night-finished", JSON.stringify(summary));
   return summary;
-}
-
-/** Copy the changed files from the workspace into the tree. Returns the list. */
-function copyIn(workspace) {
-  const files = changedFiles(workspace);
-  for (const file of files) {
-    cpSync(join(workspace, file), join(REPO_ROOT, file));
-  }
-  return files;
-}
-
-/**
- * Put the tree back the way it was after a rejected change.
- *
- * A file that existed before is restored from HEAD. A file the fix created
- * did not exist before, so restoring it means deleting it. Both cases are
- * needed for "rejected leaves no residue" to be true.
- */
-function restore(files) {
-  for (const file of files) {
-    if (existsInHead(file)) {
-      // The file existed before the fix, so put the old content back.
-      execFileSync("git", ["checkout", "--", file], { cwd: REPO_ROOT, encoding: "utf8" });
-    } else {
-      // The fix created this file, so restoring means deleting it.
-      rmSync(join(REPO_ROOT, file), { force: true });
-    }
-  }
-}
-
-/** Whether a path exists in HEAD. */
-function existsInHead(file) {
-  try {
-    execFileSync("git", ["cat-file", "-e", `HEAD:${file}`], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // Only run when this file is the entry point.

@@ -1,4 +1,4 @@
-.PHONY: all install test coverage lint typecheck scan scan-local crew crew-test crew-verify crew-night clean
+.PHONY: all install test coverage lint typecheck scan scan-local crew-test crew-verify crew-night crew-omega pull-the-plug clean
 
 SONAR_TOKEN ?=
 SONAR_HOST_URL ?= https://sonarcloud.io
@@ -59,6 +59,14 @@ scan-local:
 # The night crew is Node.js, not Python. These targets drive it.
 crew-night:
 	node crew/night.mjs
+
+# The same night, orchestrated by Omega with a durable tool journal.
+crew-omega:
+	node crew/omega-night.mjs
+
+# Crash a run mid-gate, resume it, and prove no finished work was repeated.
+pull-the-plug:
+	node crew/pull-the-plug.test.mjs
 
 crew-test:
 	node --test crew/night-log.test.mjs

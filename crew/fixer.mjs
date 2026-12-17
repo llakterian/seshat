@@ -258,3 +258,48 @@ export function commitFix(workspace) {
 export function discardWorkspace(workspace) {
   if (workspace && existsSync(workspace)) rmSync(workspace, { recursive: true, force: true });
 }
+
+/**
+ * Copy the changed files from a fixed workspace into the real tree.
+ *
+ * Returns the list of files copied, so a later rejection can put exactly those
+ * files back. Nothing is copied that the fix did not change.
+ */
+export function copyIntoTree(workspace) {
+  const files = changedFiles(workspace);
+  for (const file of files) {
+    cpSync(join(workspace, file), join(REPO_ROOT, file));
+  }
+  return files;
+}
+
+/**
+ * Put the tree back the way it was after a rejected change.
+ *
+ * A file that existed before is restored from HEAD. A file the fix created
+ * did not exist before, so restoring it means deleting it. Both cases are
+ * needed for "rejected leaves no residue" to be true.
+ */
+export function restoreTree(files) {
+  for (const file of files) {
+    if (existsInHead(file)) {
+      execFileSync("git", ["checkout", "--", file], { cwd: REPO_ROOT, encoding: "utf8" });
+    } else {
+      rmSync(join(REPO_ROOT, file), { force: true });
+    }
+  }
+}
+
+/** Whether a path exists in HEAD. */
+export function existsInHead(file) {
+  try {
+    execFileSync("git", ["cat-file", "-e", `HEAD:${file}`], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

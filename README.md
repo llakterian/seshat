@@ -64,11 +64,55 @@ Run a local scan against SonarQube Cloud, which needs SONAR_TOKEN in the environ
 make scan
 ```
 
-Run the crew:
+Run the crew as a plain loop:
 
 ```
-make crew
+make crew-night
 ```
+
+Run the same night orchestrated by Omega, with a durable tool journal and a checkpoint after every superstep:
+
+```
+make crew-omega
+```
+
+Crash a run part way through a gate, resume it, and count what actually ran:
+
+```
+make pull-the-plug
+```
+
+Verify the hash chain in the run log, and run the crew's own tests:
+
+```
+make crew-verify
+make crew-test
+```
+
+## Two ways the night runs, and why Omega is one of them
+
+The crew can run as a plain loop (crew/night.mjs) or orchestrated by Omega (crew/omega-night.mjs). Both drive the same four roles and write the same hash chained log. The Omega run adds two things a plain loop does not have.
+
+The first is a durable tool journal. Omega records every finished tool call in runs/omega-tool-journal.json before the next step starts. A resumed run reads that journal and replays a finished call's recorded result instead of executing the tool again. So a finished fix is never made twice, and a finished scan is never paid for twice.
+
+The second is a checkpoint after every superstep, written to runs/omega-checkpoint.json. A run killed between steps resumes from the last completed superstep rather than starting over.
+
+The graph is not a straight line. Scout finds the work, then the crew processes one item per pass: the Fixer fixes it and the Gatekeeper judges it. A loop edge takes the night back to the Fixer while the Gatekeeper's output says there is work left, and a second edge carries it to the Scribe once the queue is empty or the pass budget runs out.
+
+The tools declare what they are, and that declaration is what makes the resume honest. Scout is read only. The Gatekeeper and the Scribe are idempotent: the gate is a check whose verdict is stable for a given tree, and the report is regenerated from the log. The Fixer is deliberately not declared idempotent. A fix is produced by a model call, and a second call is not guaranteed to produce the same change, so a fix interrupted part way is refused rather than repeated. The night stops there, the log says exactly where, and a person looks before the run continues.
+
+## The pull-the-plug test
+
+make pull-the-plug runs the night with fast stub tools, hangs the second gate call, kills the process with SIGKILL while it is stuck, and resumes in a new process from the last saved checkpoint with the same run id and the same journal. Then it reads the effects file and the hash chained log and counts what ran.
+
+The result it asserts is the durability claim in numbers:
+
+- the scout ran exactly once, because it finished before the kill and the journal replayed it;
+- each item was fixed exactly once, because each fix finished before the kill and each was replayed;
+- the hung gate ran again, because it never finished and an unfinished step is supposed to run again;
+- the scribe ran once, the night reached the morning report, and the hash chain still verifies.
+
+Nine checks. All nine must pass.
 
 ## The quality gate
 
