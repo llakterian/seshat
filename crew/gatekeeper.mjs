@@ -76,6 +76,27 @@ export function checkStatic() {
 export function checkGate(token = process.env.SONAR_TOKEN, { timeoutMs = 900_000 } = {}) {
   if (!token) return { ok: false, tail: "SONAR_TOKEN is not set", verdict: null };
 
+  // Fresh coverage, from the tree being scanned. The gate's conditions are
+  // measured on new code, and a report generated before the fix existed has
+  // no data for the fix's lines. Tonight that made the coverage condition
+  // come back with no value at all and fail a change whose tests all passed.
+  const python = join(REPO_ROOT, ".venv/bin/python");
+  if (existsSync(python)) {
+    try {
+      execFileSync(python, ["-m", "pytest", "-q", "--cov=docsdrift", "--cov-report=xml:coverage.xml"], {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        timeout: 300_000,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch (error) {
+      // A failing coverage run is a failing gate: the tests did not pass, and
+      // checkTests below will say so with the output.
+      const output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+      return { ok: false, tail: output.trim().split("\n").slice(-8).join("\n"), verdict: "COVERAGE_RUN_FAILED" };
+    }
+  }
+
   const args = [
     "run",
     "--rm",
