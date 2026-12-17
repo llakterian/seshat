@@ -15,6 +15,7 @@
  *     node crew/night.mjs --dry-run       # scout and gate only, no fixes
  */
 import { NightLog, WorkQueue } from "./night-log.mjs";
+import { acquireCrewLock, releaseCrewLock } from "./lock.mjs";
 import { buildWorkQueue } from "./scout.mjs";
 import { applyFix, copyIntoTree, discardWorkspace, restoreTree } from "./fixer.mjs";
 import { commitAccepted, runGate } from "./gatekeeper.mjs";
@@ -181,6 +182,15 @@ export async function runNight(options = {}) {
 
 // Only run when this file is the entry point.
 if (process.argv[1] && process.argv[1].endsWith("night.mjs")) {
+  // One crew per runs directory. A second process would interleave its
+  // entries into the hash chained log and break the chain.
+  const lockRefused = acquireCrewLock();
+  if (lockRefused) {
+    console.error(lockRefused);
+    process.exit(3);
+  }
+  process.on("exit", releaseCrewLock);
+
   const args = parseArgs(process.argv.slice(2));
   runNight(args)
     .then((summary) => {

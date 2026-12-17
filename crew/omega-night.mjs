@@ -43,6 +43,7 @@ import {
   toolStep,
 } from "@omega/core";
 import { NightLog, WorkQueue, RUNS_DIR } from "./night-log.mjs";
+import { acquireCrewLock, releaseCrewLock } from "./lock.mjs";
 import { buildWorkQueue } from "./scout.mjs";
 import { applyFix, copyIntoTree, discardWorkspace, restoreTree } from "./fixer.mjs";
 import { commitAccepted, runGate } from "./gatekeeper.mjs";
@@ -427,6 +428,15 @@ if (process.argv[1] && process.argv[1].endsWith("omega-night.mjs")) {
   let maxItems = 50;
   const mi = args.indexOf("--max-items");
   if (mi !== -1) maxItems = Number(args[mi + 1]);
+
+  // One crew per runs directory. A second process would interleave its
+  // entries into the hash chained log and break the chain.
+  const lockRefused = acquireCrewLock();
+  if (lockRefused) {
+    console.error(lockRefused);
+    process.exit(3);
+  }
+  process.on("exit", releaseCrewLock);
 
   mkdirSync(RUNS_DIR, { recursive: true });
   const started = Date.now();
