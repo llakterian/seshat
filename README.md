@@ -27,6 +27,8 @@ The sample package is docsdrift, which lives in src/docsdrift. It is a documenta
 
 The checker module is where the comparison happens. Its compare_modules function takes one parsed module and its documented symbols, and returns the drift between them: a symbol in the code that the docs do not mention is a high-severity finding, a symbol the docs mention that the code does not have is medium, and a documented signature that no longer matches the code is low. Its Analyzer class walks a directory of Python files, parses each one, runs that comparison against the documentation mapping, and returns a DriftReport ready for rendering. Both names are part of the package's public API.
 
+The cache module is the package's performance layer. Its FileCache class keeps a JSON-backed map of file path to content fingerprint, so a module whose bytes have not changed since the last run is skipped instead of parsed again. The fingerprint function computes the hex digest of a file's bytes, and is_stale answers whether a path is missing from the cache or its content has changed since it was stored. The module also carries an API key helper, api_key, that reads the DOCSDRIFT_API_KEY environment variable and send_key_request, which builds a request carrying that key in a header without ever sending it.
+
 It ships with a pytest suite of 39 tests at 98 percent coverage. The package deliberately keeps some real quality debt: an eval call in the report renderer, a SQL statement built by string formatting in the store, a swallowed exception in the analyzer, and an analyze method with eight parameters. That debt is the work the night crew is there to find and fix, and the point of the sample is that the gate judges real code rather than an empty repository.
 
 ## The night log
