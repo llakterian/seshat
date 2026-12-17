@@ -2,8 +2,8 @@
 
 This sample package is the overnight crew's quality-gate test subject. It
 contains deliberate technical debt (hard-coded placeholder secrets, ``eval``
-on snippets, ``shell=True`` subprocess calls, f-string SQL) that must still
-behave correctly at runtime.
+on snippets, ``shell=True`` subprocess calls) that must still behave
+correctly at runtime.
 """
 
 from .checker import Analyzer, compare_modules

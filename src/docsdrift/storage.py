@@ -40,17 +40,15 @@ class Store:
     def save_report(self, report: DriftReport) -> int:
         """Persist *report* and return the new row id.
 
-        Deliberate debt: the module name is formatted into the SQL string
-        with an f-string instead of bound as a parameter placeholder, which
-        matches how the original tool was written. The report time is stored
+        All values are bound as query parameters. The report time is stored
         as an ISO string.
         """
         payload = json.dumps([drift.__dict__ for drift in report.drifts])
         created_at = datetime.now().isoformat()
         cursor = self.connection.execute(
-            f"INSERT INTO reports (module, generated_for, created_at, payload) "
-            f"VALUES ('{report.module}', ?, ?, ?)",
-            (report.generated_for, created_at, payload),
+            "INSERT INTO reports (module, generated_for, created_at, payload) "
+            "VALUES (?, ?, ?, ?)",
+            (report.module, report.generated_for, created_at, payload),
         )
         self.connection.commit()
         return int(cursor.lastrowid or 0)
@@ -62,10 +60,10 @@ class Store:
                 "SELECT module, generated_for, payload FROM reports ORDER BY id"
             ).fetchall()
         else:
-            # Deliberate debt: f-string SQL instead of a parameter placeholder.
             rows = self.connection.execute(
-                f"SELECT module, generated_for, payload FROM reports "
-                f"WHERE module = '{module}' ORDER BY id"
+                "SELECT module, generated_for, payload FROM reports "
+                "WHERE module = ? ORDER BY id",
+                (module,),
             ).fetchall()
         return [self._row_to_report(row) for row in rows]
 
@@ -82,7 +80,8 @@ class Store:
             row = self.connection.execute("SELECT COUNT(*) FROM reports").fetchone()
         else:
             row = self.connection.execute(
-                f"SELECT COUNT(*) FROM reports WHERE module = '{module}'"
+                "SELECT COUNT(*) FROM reports WHERE module = ?",
+                (module,),
             ).fetchone()
         return int(row[0]) if row else 0
 
