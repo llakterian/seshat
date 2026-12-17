@@ -1,12 +1,19 @@
-.PHONY: all install test lint typecheck scan crew
+.PHONY: all install test coverage lint typecheck scan scan-local crew clean
+
+SONAR_TOKEN ?=
+SONAR_HOST_URL ?= https://sonarcloud.io
+SCANNER_IMAGE ?= docker.io/sonarsource/sonar-scanner-cli:latest
 
 all: lint typecheck test
 
 install:
-	pip install -e ".[dev]"
+	python -m pip install -e ".[dev]"
 
 test:
 	pytest
+
+coverage:
+	pytest --cov=docsdrift --cov-report=term-missing --cov-report=xml:coverage.xml
 
 lint:
 	ruff check src tests
@@ -14,8 +21,44 @@ lint:
 typecheck:
 	mypy src
 
+# Local SonarQube scan against SonarQube Cloud. Needs SONAR_TOKEN in the
+# environment. The scanner runs in a container so nothing but the repository
+# is visible to it.
 scan:
-	sonar-scanner
+	@test -n "$(SONAR_TOKEN)" || { echo "SONAR_TOKEN is not set"; exit 2; }
+	podman run --rm \
+		-e SONAR_TOKEN="$(SONAR_TOKEN)" \
+		-e SONAR_HOST_URL="$(SONAR_HOST_URL)" \
+		-v "$(CURDIR):/usr/src" \
+		-w /usr/src \
+		$(SCANNER_IMAGE) \
+		-Dsonar.projectKey=llakterian_seshat \
+		-Dsonar.organization=llakterian \
+		-Dsonar.sources=src \
+		-Dsonar.tests=tests \
+		-Dsonar.python.version=3.11 \
+		-Dsonar.python.coverage.reportPaths=coverage.xml \
+		-Dsonar.sourceEncoding=UTF-8 \
+		-Dsonar.qualitygate.wait=true \
+		-Dsonar.qualitygate.timeout=600 \
+		-Dsonar.scm.disabled=true
+
+# Same as scan, but without the container. Needs sonar-scanner on PATH.
+scan-local:
+	@test -n "$(SONAR_TOKEN)" || { echo "SONAR_TOKEN is not set"; exit 2; }
+	sonar-scanner \
+		-Dsonar.projectKey=llakterian_seshat \
+		-Dsonar.organization=llakterian \
+		-Dsonar.sources=src \
+		-Dsonar.tests=tests \
+		-Dsonar.python.version=3.11 \
+		-Dsonar.python.coverage.reportPaths=coverage.xml \
+		-Dsonar.qualitygate.wait=true \
+		-Dsonar.qualitygate.timeout=600
 
 crew:
 	python -m seshat.crew
+
+clean:
+	rm -rf .pytest_cache .mypy_cache .ruff_cache coverage.xml .coverage
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
