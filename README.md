@@ -88,6 +88,12 @@ Crash a run part way through a gate, resume it, and count what actually ran:
 make pull-the-plug
 ```
 
+Run the crew unattended until seven in the morning, one cycle every half hour, all writing into the same hash chained log:
+
+```
+make overnight
+```
+
 Verify the hash chain in the run log, and run the crew's own tests:
 
 ```

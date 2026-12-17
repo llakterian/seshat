@@ -1,4 +1,4 @@
-.PHONY: all install test coverage lint typecheck scan scan-local crew-test crew-verify crew-night crew-omega pull-the-plug clean
+.PHONY: all install test coverage lint typecheck scan scan-local crew-test crew-verify crew-night crew-omega overnight pull-the-plug clean
 
 SONAR_TOKEN ?=
 SONAR_HOST_URL ?= https://sonarcloud.io
@@ -63,6 +63,11 @@ crew-night:
 # The same night, orchestrated by Omega with a durable tool journal.
 crew-omega:
 	node crew/omega-night.mjs
+
+# The long unattended run: one crew cycle every half hour until 07:00 local
+# time, all writing into the same hash chained log.
+overnight:
+	node crew/overnight.mjs
 
 # Crash a run mid-gate, resume it, and prove no finished work was repeated.
 pull-the-plug:
