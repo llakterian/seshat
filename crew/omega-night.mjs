@@ -328,11 +328,18 @@ export function buildWorkflow(maxPasses = 50) {
     { id: "fix-gate", source: "fix", target: "gate" },
     // The loop edge: back to the fix while the gate says there is more work and
     // passes remain.
+    //
+    // The path is output.content.moreWork, not output.moreWork. A tool node's
+    // output is the whole tool result, id, name, ok and content, and the tool's
+    // own return value sits under content. Getting this wrong does not fail
+    // loudly: the condition never matches, until never holds, and the loop
+    // runs to its pass cap doing no-work passes. That is how tonight's first
+    // full run spent 25 empty passes after the queue had emptied.
     {
       id: "gate-fix",
       source: "gate",
       target: "fix",
-      loop: { until: { path: "output.moreWork", equals: false }, maxPasses },
+      loop: { until: { path: "output.content.moreWork", equals: false }, maxPasses },
     },
     // The exit edge is a fallback. It is taken whenever the loop edge is not:
     // either the queue is empty, or the pass budget ran out with work still

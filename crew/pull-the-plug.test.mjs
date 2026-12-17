@@ -8,7 +8,7 @@
  *
  * The run:
  *
- *   1. A child process runs the night with the stub tools. The second call of
+ *   1. A child process runs the night with the stub tools. The first call of
  *      the gate is made to hang forever, so the child is stuck mid-superstep.
  *   2. The parent waits until the hang is visible in the effects file, then
  *      kills the child with SIGKILL. No clean-up, no signal handler.
@@ -17,15 +17,18 @@
  *   4. The test reads the effects file and the hash chained log and checks
  *      what actually ran.
  *
- * What must hold:
+ * What must hold, whatever the size of the queue the scout happened to find:
  *
  *   - The scout ran exactly once. It finished before the kill, so the journal
  *     reused it and the resume did not call it again.
- *   - Each item was fixed exactly once. The second item's fix finished before
- *     the gate hung, so the resume did not fix it again.
+ *   - Every item that was fixed was fixed exactly once. A finished fix is
+ *     replayed from the journal, not run again.
  *   - The hung gate ran again, because it never finished. That is correct: an
  *     unfinished step is supposed to run again.
  *   - The night still ends in a passing quality gate and a verified chain.
+ *
+ * The hang is on the first gate rather than a later one, so the test holds on
+ * a night whose queue has one item just as it does on a night with ten.
  *
  *     node crew/pull-the-plug.test.mjs
  */
@@ -61,7 +64,7 @@ function cleanState() {
  * which the child reads with a plain file read.
  */
 async function crashChild() {
-  writeFileSync(HANG_CONFIG_PATH, JSON.stringify({ tool: "gate_one", call: 2 }));
+  writeFileSync(HANG_CONFIG_PATH, JSON.stringify({ tool: "gate_one", call: 1 }));
   const child = spawn(process.execPath, [OMEGA_NIGHT, "--stub", "--max-items", "4"], {
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -114,30 +117,42 @@ console.log("Pull the plug: crash the night mid-gate, resume, and count what ran
 
 // 1. Crash the child at the second gate.
 const crash = await crashChild();
-check("the child was killed, not finished", crash.signal === "SIGKILL", `signal ${crash.signal}`);
+check(
+  "the child was killed, not finished",
+  crash.signal === "SIGKILL",
+  `signal ${crash.signal}, code ${crash.code}`,
+);
 
 // 2. Resume from the checkpoint.
 const resume = await resumeChild();
 check("the resume exited cleanly", resume.code === 0, resume.err.slice(-300));
 if (process.env.SESHAT_PTP_VERBOSE) console.log(resume.out, resume.err);
 
-// 3. Read what ran and what the log says.
+// 3. Read what ran and what the log says. Every assertion is phrased so it
+// holds whatever the size of the queue: what matters is that finished work was
+// not repeated, not how many items there were.
 const effects = readEffects();
 const countOf = (tool) => effects.filter((e) => e.tool === tool).length;
 const fixItems = effects.filter((e) => e.tool === "fix_one").map((e) => e.item);
 const distinctFixItems = new Set(fixItems);
+const gateCalls = countOf("gate_one");
 
 check("the scout ran exactly once", countOf("scout_survey") === 1, `ran ${countOf("scout_survey")} times`);
-check("four items were fixed", fixItems.length === 4, `fix calls ${fixItems.length}`);
+check("at least one item was in the queue", distinctFixItems.size >= 1, `${distinctFixItems.size} distinct items`);
 check(
   "each item was fixed exactly once",
-  distinctFixItems.size === 4 && fixItems.length === distinctFixItems.size,
+  fixItems.length === distinctFixItems.size,
   `${distinctFixItems.size} distinct, ${fixItems.length} calls`,
 );
 check(
   "the hung gate ran again on the resume",
-  effects.some((e) => e.tool === "gate_one:about-to-hang") && countOf("gate_one") >= 4,
-  `gate calls ${countOf("gate_one")}`,
+  effects.some((e) => e.tool === "gate_one:about-to-hang") && gateCalls >= 1,
+  `gate calls ${gateCalls}`,
+);
+check(
+  "every fixed item was gated exactly once",
+  gateCalls === fixItems.length,
+  `${gateCalls} gates for ${fixItems.length} fixes`,
 );
 check("the scribe ran once", countOf("scribe_write") === 1, `ran ${countOf("scribe_write")} times`);
 
