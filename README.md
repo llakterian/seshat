@@ -29,6 +29,8 @@ The checker module is where the comparison happens. Its compare_modules function
 
 The cache module is the package's performance layer. Its FileCache class keeps a JSON-backed map of file path to content fingerprint, so a module whose bytes have not changed since the last run is skipped instead of parsed again. The fingerprint function computes the hex digest of a file's bytes, and is_stale answers whether a path is missing from the cache or its content has changed since it was stored. The module also carries an API key helper, api_key, that reads the DOCSDRIFT_API_KEY environment variable and send_key_request, which builds a request carrying that key in a header without ever sending it.
 
+The storage module is the package's persistence layer. Its Store class wraps a SQLite file and keeps the drift reports in a reports table. The save_report method persists a DriftReport, serializing its drifts to JSON, and returns the new row id. The load_reports method returns the stored reports, optionally filtered by module name, and count_reports says how many are stored, again optionally per module. The open_store helper opens a Store for a given path, and Store doubles as a context manager that closes the underlying connection on exit.
+
 It ships with a pytest suite of 39 tests at 98 percent coverage. The package deliberately keeps some real quality debt: an eval call in the report renderer, a SQL statement built by string formatting in the store, a swallowed exception in the analyzer, and an analyze method with eight parameters. That debt is the work the night crew is there to find and fix, and the point of the sample is that the gate judges real code rather than an empty repository.
 
 ## The night log
