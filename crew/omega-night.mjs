@@ -45,7 +45,7 @@ import {
 import { NightLog, WorkQueue, RUNS_DIR } from "./night-log.mjs";
 import { buildWorkQueue } from "./scout.mjs";
 import { applyFix, copyIntoTree, discardWorkspace, restoreTree } from "./fixer.mjs";
-import { runGate } from "./gatekeeper.mjs";
+import { commitAccepted, runGate } from "./gatekeeper.mjs";
 import { writeReport } from "./scribe.mjs";
 
 const STUB = process.env.SESHAT_OMEGA_STUB === "1";
@@ -207,12 +207,12 @@ export function createTools({ log, queue, stub = STUB }) {
       }
       const fix = await applyFix(item);
       if (!fix.ok) {
-        log.append("fixer", "fix-failed", JSON.stringify({ item, reason: fix.reason }));
+        log.append("fixer", "fix-failed", JSON.stringify({ item, reason: fix.reason, model: fix.model }));
         if (fix.workspace) discardWorkspace(fix.workspace);
         return { done: false, item, files: [], failed: fix.reason };
       }
       const files = copyIntoTree(fix.workspace);
-      log.append("fixer", "fix-applied", JSON.stringify({ item, changed: files, diff: fix.diff.slice(0, 4000) }));
+      log.append("fixer", "fix-applied", JSON.stringify({ item, changed: files, diff: fix.diff.slice(0, 4000), model: fix.model }));
       discardWorkspace(fix.workspace);
       return { done: false, item, files };
     },
@@ -255,6 +255,15 @@ export function createTools({ log, queue, stub = STUB }) {
             "accepted",
             JSON.stringify({ item, files, tests: gate.tests.ok, gate: gate.gate.verdict }),
           );
+          // The Gatekeeper is the role that lets work into the repository, so
+          // the commit happens here. One accepted fix is one commit, and the
+          // hash goes into the log so a reader can cross-check the two trails.
+          const committed = commitAccepted(files, item);
+          if (typeof committed === "string") {
+            log.append("gatekeeper", "committed", JSON.stringify({ item, files, commit: committed }));
+          } else if (committed) {
+            log.append("gatekeeper", "commit-failed", JSON.stringify({ item, error: committed.error }));
+          }
         } else {
           log.append(
             "gatekeeper",

@@ -17,7 +17,7 @@
 import { NightLog, WorkQueue } from "./night-log.mjs";
 import { buildWorkQueue } from "./scout.mjs";
 import { applyFix, copyIntoTree, discardWorkspace, restoreTree } from "./fixer.mjs";
-import { runGate } from "./gatekeeper.mjs";
+import { commitAccepted, runGate } from "./gatekeeper.mjs";
 import { writeReport, crossCheck } from "./scribe.mjs";
 
 /** Parse the command line. */
@@ -131,6 +131,13 @@ export async function runNight(options = {}) {
           gate: gate.gate.verdict,
         }),
       );
+      // One accepted fix is one commit, and the hash goes into the log.
+      const committed = commitAccepted(fixFiles, item);
+      if (typeof committed === "string") {
+        log.append("gatekeeper", "committed", JSON.stringify({ item, files: fixFiles, commit: committed }));
+      } else if (committed) {
+        log.append("gatekeeper", "commit-failed", JSON.stringify({ item, error: committed.error }));
+      }
     } else {
       rejected += 1;
       log.append(

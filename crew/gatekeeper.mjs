@@ -141,3 +141,46 @@ export function runGate({ token = process.env.SONAR_TOKEN, skipSonar = false } =
   const accepted = tests.ok && staticChecks.every((r) => r.ok) && gate.ok;
   return { accepted, tests, staticChecks, gate };
 }
+
+/**
+ * Commit an accepted change.
+ *
+ * The Gatekeeper is the role that lets work into the repository, so the
+ * commit happens here and only here. One accepted fix is one commit, which
+ * gives the night two trails a reader can cross-check: the hash chained log
+ * and the git history.
+ *
+ * Returns the commit hash, or null when there was nothing to commit.
+ */
+export function commitAccepted(files, item) {
+  if (!files || files.length === 0) return null;
+  try {
+    execFileSync("git", ["add", "--", ...files], { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const message = [
+      `Fixer: ${item.rule} in ${item.file}`,
+      "",
+      `Work item ${item.id}. The Gatekeeper accepted this change after the`,
+      `tests, the linter, the type checker and the SonarQube quality gate`,
+      `all passed. The night log carries the matching entry.`,
+    ].join("\n");
+    execFileSync(
+      "git",
+      [
+        "-c", "user.name=Gatekeeper",
+        "-c", "user.email=gatekeeper@seshat.local",
+        "commit", "-q", "-m", message,
+        "--", ...files,
+      ],
+      { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    const hash = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    return hash;
+  } catch (error) {
+    const output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+    return { error: output.trim().split("\n").slice(-3).join(" | ").slice(0, 200) };
+  }
+}

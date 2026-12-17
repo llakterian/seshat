@@ -41,6 +41,32 @@ export const NOISE_PATHS = [
 ];
 
 /**
+ * The models the Fixer will try, in order.
+ *
+ * The first is the one the operator configured. The rest are alternates on the
+ * same endpoint, tried only when the provider itself refuses the request: a
+ * 429, an overload, a timeout. The Fixer does not fall back when a model
+ * answers but produces no change. A model that answered and decided no change
+ * was needed has done its job; a second opinion is for a model that could not
+ * answer at all.
+ *
+ * SESSHAT_FIXER_MODELS overrides the whole list, comma separated.
+ */
+export const FIXER_MODELS = (process.env.SESHAT_FIXER_MODELS ?? [
+  "qwen/qwen4-35b-a3b",
+  "poolside/laguna-xs-2.1",
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+].join(","))
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+/** Whether a failed run looks like the provider refusing, rather than the model failing at the task. */
+export function isProviderFailure(reason) {
+  return /429|Too Many Requests|overload|Overloaded|temporarily|timeout|ETIMEDOUT|ECONNRESET|503|502|529/i.test(reason);
+}
+
+/**
  * The environment Tirion gets.
  *
  * Only what it needs to run and to reach the model. The operator's other
@@ -94,108 +120,144 @@ export function buildPrompt(item) {
 }
 
 /**
- * Run Tirion against one item in a throwaway copy of the repository.
+ * Run Tirion once, in the workspace, against one prompt, on one model.
  *
- * Returns the changed files, the diff and whether the run succeeded. Nothing
- * is copied back into the real repository here. That is the Gatekeeper's
- * call, and only after the gate has passed.
+ * Returns { ok, stdout, reason }. A provider refusal lands here as a failure
+ * with the provider's own words in the reason, which is what the model loop
+ * in applyFix inspects.
  */
-export async function applyFix(item, { timeoutMs = 1_500_000 } = {}) {
+function runTirionOnce(workspace, prompt, model, timeoutMs) {
+  const args = [
+    "--prompt",
+    prompt,
+    "--prompt-permission-mode",
+    "allow-and-record",
+    "--allow-tool",
+    "*",
+    "--access",
+    "workspace",
+    "--format",
+    "result-json",
+    "--quiet",
+    "--no-memory-auto-save",
+  ];
+  // Only pass the override when the model is not the one the operator's
+  // configuration already selects, so the primary run looks like any other
+  // tirion run.
+  if (model) args.push("--build-base-model", model);
+  try {
+    const stdout = execFileSync(TIRION, args, {
+      cwd: workspace,
+      encoding: "utf8",
+      timeout: timeoutMs,
+      env: fixerEnvironment(),
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    return { ok: true, stdout, reason: null };
+  } catch (error) {
+    const output = `${error.stderr ?? ""}${error.stdout ?? ""}`;
+    return {
+      ok: false,
+      stdout: "",
+      reason: `tirion exited ${error.status ?? "?"}: ${output.trim().split("\n").slice(-6).join(" | ")}`,
+    };
+  }
+}
+
+/**
+ * Run Tirion against one item in a throwaway copy of the repository, trying
+ * each model in turn until one of them answers.
+ *
+ * A fresh workspace is used for every model, so a half finished attempt by one
+ * model can never mix with the next model's work. A provider refusal (a 429,
+ * an overload, a timeout) moves on to the next model. A model that answered
+ * and made no change does not get a second opinion: that is a decision, not a
+ * failure to answer, and the honest result is that no change was made.
+ *
+ * Nothing is copied back into the real repository here. That is the
+ * Gatekeeper's call, and only after the gate has passed.
+ */
+export async function applyFix(item, { timeoutMs = 1_500_000, models = FIXER_MODELS } = {}) {
   if (!existsSync(TIRION)) {
     return { ok: false, reason: `tirion not found at ${TIRION}`, changed: [], diff: "" };
   }
 
-  const workspace = mkdtempSync(join(tmpdir(), "seshat-fixer-"));
-  try {
-    // A copy of the tree, so the fix is made in isolation. The .git directory
-    // is not copied, so the workspace gets its own repository with a baseline
-    // commit. Without that baseline, "what did the fix change" has nothing to
-    // compare against and the answer is always no.
-    cpSync(REPO_ROOT, workspace, {
-      recursive: true,
-      filter: (src) =>
-        !src.includes("/.git/") &&
-        !src.endsWith("/.git") &&
-        !src.includes("/.venv/") &&
-        !src.includes("/__pycache__/") &&
-        !src.includes("/runs/"),
-    });
-    initWorkspace(workspace);
+  const prompt = buildPrompt(item);
+  let lastReason = "no model was tried";
 
-    const prompt = buildPrompt(item);
-    let stdout = "";
-    let stderr = "";
+  for (const model of models) {
+    const workspace = mkdtempSync(join(tmpdir(), "seshat-fixer-"));
     try {
-      stdout = execFileSync(
-        TIRION,
-        [
-          "--prompt",
-          prompt,
-          "--prompt-permission-mode",
-          "allow-and-record",
-          "--allow-tool",
-          "*",
-          "--access",
-          "workspace",
-          "--format",
-          "result-json",
-          "--quiet",
-          "--no-memory-auto-save",
-        ],
-        {
-          cwd: workspace,
-          encoding: "utf8",
-          timeout: timeoutMs,
-          env: fixerEnvironment(),
-          stdio: ["ignore", "pipe", "pipe"],
-          maxBuffer: 32 * 1024 * 1024,
-        },
-      );
-    } catch (error) {
-      stderr = `${error.stderr ?? ""}${error.stdout ?? ""}`;
-      return {
-        ok: false,
-        reason: `tirion exited ${error.status ?? "?"}: ${stderr.trim().split("\n").slice(-6).join(" | ")}`,
-        changed: [],
-        diff: "",
-        workspace,
-      };
-    }
-
-    // What did the fix actually change?
-    //
-    // The whole tree is in scope, because a doc drift fix changes README.md
-    // and a Sonar fix changes src. The noise paths are excluded so the diff
-    // never reports the scanner cache or the run log.
-    let diff = "";
-    let changed = [];
-    try {
-      execFileSync("git", ["-C", workspace, "add", "-A"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-      diff = execFileSync("git", ["-C", workspace, "diff", "--cached", "--stat", ...NOISE_PATHS], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
+      // A copy of the tree, so the fix is made in isolation. The .git
+      // directory is not copied, so the workspace gets its own repository with
+      // a baseline commit. Without that baseline, "what did the fix change"
+      // has nothing to compare against and the answer is always no.
+      cpSync(REPO_ROOT, workspace, {
+        recursive: true,
+        filter: (src) =>
+          !src.includes("/.git/") &&
+          !src.endsWith("/.git") &&
+          !src.includes("/.venv/") &&
+          !src.includes("/__pycache__/") &&
+          !src.includes("/runs/"),
       });
-      changed = changedFiles(workspace);
+      initWorkspace(workspace);
+
+      const run = runTirionOnce(workspace, prompt, model, timeoutMs);
+      if (!run.ok) {
+        lastReason = run.reason;
+        if (isProviderFailure(run.reason)) {
+          // The provider refused this model. Throw the workspace away and let
+          // the next model try.
+          discardWorkspace(workspace);
+          continue;
+        }
+        // The model answered and something else went wrong. That is not a
+        // reason to try another model.
+        return { ok: false, reason: run.reason, changed: [], diff: "", workspace, model };
+      }
+
+      // What did the fix actually change? The whole tree is in scope, because
+      // a doc drift fix changes README.md and a Sonar fix changes src. The
+      // noise paths are excluded so the diff never reports the scanner cache
+      // or the run log.
+      let diff = "";
+      let changed = [];
+      try {
+        execFileSync("git", ["-C", workspace, "add", "-A"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+        diff = execFileSync("git", ["-C", workspace, "diff", "--cached", "--stat", ...NOISE_PATHS], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        changed = changedFiles(workspace);
+      } catch (error) {
+        diff = `diff failed: ${String(error?.message ?? error).slice(0, 120)}`;
+      }
+
+      if (changed.length === 0) {
+        return {
+          ok: false,
+          reason: "tirion made no change to any tracked file",
+          changed: [],
+          diff,
+          workspace,
+          stdout: run.stdout,
+          model,
+        };
+      }
+
+      return { ok: true, reason: null, changed, diff, workspace, stdout: run.stdout, model };
     } catch (error) {
-      diff = `diff failed: ${String(error?.message ?? error).slice(0, 120)}`;
+      // A workspace that could not even be prepared is thrown away and the
+      // next model gets a turn.
+      lastReason = `workspace failed: ${String(error?.message ?? error).slice(0, 160)}`;
+      discardWorkspace(workspace);
+      continue;
     }
-
-    if (changed.length === 0) {
-      return {
-        ok: false,
-        reason: "tirion made no change to any tracked file",
-        changed: [],
-        diff,
-        workspace,
-        stdout,
-      };
-    }
-
-    return { ok: true, reason: null, changed, diff, workspace, stdout };
-  } finally {
-    // The workspace is kept when the fix is good, and thrown away otherwise.
-    // The caller decides, so the workspace is not removed here.
   }
+
+  return { ok: false, reason: `every model failed, last reason: ${lastReason}`, changed: [], diff: "" };
 }
 
 /**
