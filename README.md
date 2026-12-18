@@ -128,7 +128,9 @@ Nine checks. All nine must pass.
 
 ## The quality gate
 
-The SonarQube Cloud project is llakterian_seshat in the llakterian organization. The gate is the built in Sonar way gate with its eight conditions on new code, and it is not modified. The gate was red on the first analysis: SonarQube found three genuine security issues in the sample package, and the Fixer fixed them in the code rather than suppressing them, which turned the gate green. The GitHub Actions workflow in .github/workflows/quality-gate.yml runs the tests, the scanner and then waits on the quality gate. The same scan can be run locally with make scan.
+The SonarQube Cloud project is llakterian_seshat in the llakterian organization. The gate is the built in Sonar way gate with its eight conditions on new code, and it is not modified. The gate was red on the first analysis: SonarQube found three genuine security issues in the sample package, and the Fixer fixed them in the code rather than suppressing them, which turned the gate green.
+
+How the gate is actually enforced: by the local path, `make scan`, which runs the scanner in a container and waits on the quality gate's verdict. The repository also carries a GitHub Actions workflow, .github/workflows/quality-gate.yml, that runs the same sequence, but this account's Actions are locked by a failed card authorisation that the operator has chosen not to resolve, so no workflow run will start. Every gate result quoted in this README was produced by the local scan path, and can be reproduced with `make scan` and a SONAR_TOKEN.
 
 ## Licence
 
