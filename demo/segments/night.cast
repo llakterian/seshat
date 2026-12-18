@@ -1,0 +1,8 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1797576211, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.013002, "o", "\u001b[H\u001b[2J\u001b[3J"]
+[0.013851, "o", "## one crew pass, live: scout, fixer (Tirion), gatekeeper (SonarQube), scribe\r\n"]
+[1.100337, "o", "03:55:11  scribe      report-written  \r\n"]
+[4.198761, "o", "06:43:35  scribe      night-started   \r\n"]
+[8.294398, "o", "06:43:39  scout       item-selected   doc-stale-claim-0\r\n"]
+[48.878707, "o", "06:44:20  fixer       fix-applied     doc-stale-claim-0  [qwen/qwen4-35b-a3b]\r\n"]
+[263.674412, "o", "{\r\n  \"status\": \"succeeded\",\r\n  \"steps\": [\r\n    \"input\",\r\n    \"scout\",\r\n    \"fix\",\r\n    \"gate\",\r\n    \"scribe\",\r\n    \"final\"\r\n  ],\r\n  \"output\": {\r\n    \"report\": \"/home/c0bw3b/Proj/nightshift/seshat/runs/morning-report-2026-12-18.md\",\r\n    \"steps\": 50\r\n  },\r\n  \"seconds\": 260,\r\n  \"chainVerified\": true\r\n}\r\n"]

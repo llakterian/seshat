@@ -1,0 +1,7 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1797577629, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.013964, "o", "\u001b[H\u001b[2J\u001b[3J"]
+[1.016538, "o", "github.com/llakterian/seshat\r\n"]
+[4.019722, "o", "\r\nThe repository: public, SonarQube gate green, Sonar way unmodified.\r\n"]
+[7.023095, "o", "The log:  node crew/verify-log.mjs\r\n"]
+[9.025292, "o", "The test: node crew/pull-the-plug.test.mjs\r\n"]
+[11.027696, "o", "The run:  node crew/omega-night.mjs\r\n"]

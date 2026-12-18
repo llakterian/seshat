@@ -1,0 +1,11 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1797577275, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.007852, "o", "\u001b[H\u001b[2J\u001b[3J"]
+[1.01096, "o", "## SonarQube Cloud, at that moment: zero open issues, zero hotspots\r\n"]
+[1.806284, "o", "open hotspots: 0\r\n"]
+[5.816341, "o", "\r\n"]
+[5.816894, "o", "## the store, as the crew found it: a module name formatted into SQL\r\n"]
+[5.834667, "o", "        if module is None:\r\n            rows = self.connection.execute(\r\n                \"SELECT module, generated_for, payload FROM reports ORDER BY id\"\r\n            ).fetchall()\r\n        else:\r\n            # Deliberate debt: f-string SQL instead of a parameter placeholder.\r\n            rows = self.connection.execute(\r\n                f\"SELECT module, generated_for, payload FROM reports \"\r\n                f\"WHERE module = '{module}' ORDER BY id\"\r\n"]
+[5.834871, "o", "            ).fetchall()\r\n        return [self._row_to_report(row) for row in rows]\r\n"]
+[11.844753, "o", "\r\n"]
+[11.845052, "o", "## and after: bound as a parameter\r\n"]
+[11.867418, "o", "        if module is None:\r\n            rows = self.connection.execute(\r\n                \"SELECT module, generated_for, payload FROM reports ORDER BY id\"\r\n            ).fetchall()\r\n        else:\r\n            rows = self.connection.execute(\r\n                \"SELECT module, generated_for, payload FROM reports \"\r\n                \"WHERE module = ? ORDER BY id\",\r\n                (module,),\r\n            ).fetchall()\r\n        return [self._row_to_report(row) for row in rows]\r\n\r\n    @staticmethod\r\n"]

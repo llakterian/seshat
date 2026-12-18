@@ -15,3 +15,9 @@ runs/
 node_modules/
 coverage.xml
 .coverage.*
+demo/segments/*.gif
+demo/segments/*.mp4
+demo/segments/*.png
+demo/segments/*.norm.mp4
+demo/silent.mp4
+demo/seshat-demo.mp4

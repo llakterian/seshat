@@ -1,0 +1,9 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1797575551, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.007184, "o", "\u001b[H\u001b[2J\u001b[3J"]
+[0.008206, "o", "SESHAT - the docs drift and quality night crew\r\nWeMakeDevs Night Shift, 17 to 23 December 2026\r\n"]
+[2.009144, "o", "\r\n"]
+[2.012372, "o", " Role        What it owns \r\n ---         --- \r\n Scout       Surveying the sample repository for doc drift, stale claims and\r\n Fixer       Making the changes; drives Tirion headlessly to edit the code \r\n"]
+[2.012422, "o", " Gatekeeper   Running the checks; nothing merges until the SonarQube quality \r\n Scribe      The run log and the morning report, signing every entry into th\r\n            \r\n"]
+[7.015586, "o", "\r\n"]
+[7.016303, "o", "Four agents. Every step lands in a hash chained log that each role signs.\r\n"]
+[11.022674, "o", "The morning report is a proof of the night, not a claim about it.\r\n"]
