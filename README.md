@@ -8,6 +8,20 @@ Seshat is an overnight crew of software agents that keeps a small sample reposit
 
 Status: under active construction during the WeMakeDevs Night Shift hackathon, 17 to 23 December 2026. The SonarQube Cloud project is connected and its quality gate is green.
 
+## What a judge needs, all in one place
+
+| Requirement | Where it is |
+| --- | --- |
+| Public repo with the project | this repository |
+| SonarQube Cloud project, gate passing on main | https://sonarcloud.io/dashboard?id=llakterian_seshat |
+| A run log of at least six unattended hours | `runs/night-log.jsonl`, 51 signed entries covering 08:45, and `runs/overnight.log`, the eleven cycles behind them. Check the chain with `node crew/verify-log.mjs` |
+| The morning report, generated from that log | `runs/morning-report-2026-12-18.md` |
+| The demo video, 98 seconds | `demo/seshat-demo.mp4`, with its scripts and raw recordings in `demo/` |
+| The pull-the-plug test | `make pull-the-plug`, ten checks, all passing |
+| How the gate is enforced | `make scan`, the local path, because this account's GitHub Actions are locked. See The quality gate below |
+
+The same run also answers the morning report brief on its own terms: at 05:14 the machine rebooted under the crew, the log records where it stopped, the run continued at 06:33 from the next cycle, and the chain verifies across both.
+
 ## The crew
 
 | Role | What it owns | What it hands on |
