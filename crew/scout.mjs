@@ -196,6 +196,70 @@ export function findSecurityDebt() {
 }
 
 /**
+ * Check the README's factual claims against the code they describe.
+ *
+ * The sample is a documentation drift analyzer, so the crew holds it to the
+ * standard it enforces. Tonight's case: the README said the package "keeps
+ * some real quality debt: an eval call ... a SQL statement built by string
+ * formatting", and the crew fixed both. A claim that debt still exists, after
+ * the debt is gone, is drift of the plainest kind.
+ *
+ * One item per claim that no longer holds. The claims live in one sentence of
+ * the README, so the Fixer's first fix rewrites that sentence and the rest
+ * follow.
+ */
+export function findStaleClaims() {
+  const items = [];
+  const readme = join(REPO_ROOT, "README.md");
+  if (!existsSync(readme)) return items;
+  const text = readFileSync(readme, "utf8");
+
+  const claims = [
+    {
+      phrase: "an eval call in the report renderer",
+      evidence: () => existsSync(join(REPO_ROOT, "src", "docsdrift", "report.py")) &&
+        /(^|[^.\w])eval\(/.test(readFileSync(join(REPO_ROOT, "src", "docsdrift", "report.py"), "utf8")),
+      stillThere: "eval( still appears in src/docsdrift/report.py",
+    },
+    {
+      phrase: "a SQL statement built by string formatting in the store",
+      evidence: () => {
+        const p = join(REPO_ROOT, "src", "docsdrift", "storage.py");
+        if (!existsSync(p)) return false;
+        const lines = readFileSync(p, "utf8").split("\n");
+        return lines.some((l) => /f["'][^"]*\{[^}]*\}[^"]*["']/.test(l) && /\b(select|insert|update|delete|where|values)\b/i.test(l));
+      },
+      stillThere: "an interpolated f-string still builds SQL in src/docsdrift/storage.py",
+    },
+  ];
+
+  for (const claim of claims) {
+    if (!text.includes(claim.phrase)) continue;
+    let still = false;
+    try {
+      still = claim.evidence();
+    } catch {
+      continue;
+    }
+    if (still) continue;
+    items.push({
+      id: `doc-stale-claim-${claims.indexOf(claim)}`,
+      rule: "docsdrift:stale-claim",
+      severity: "MAJOR",
+      file: "README.md",
+      line: text.slice(0, text.indexOf(claim.phrase)).split("\n").length,
+      message: `The README still says the package keeps this debt, but the code no longer has it. Update the claim to match the code. (Verified: not ${claim.stillThere}.)`,
+      why: "A reader who trusts this sentence will go looking for debt that the crew already fixed.",
+    });
+  }
+  // Both debt claims sit in the same sentence of the README, so one rewrite
+  // fixes them together. Two items here would only queue a no-op behind the
+  // first fix.
+  const seen = new Set();
+  return items.filter((item) => (seen.has(item.rule + item.file + item.line) ? false : (seen.add(item.rule + item.file + item.line), true)));
+}
+
+/**
  * Build the ranked work queue.
  *
  * SonarQube issues come first because they are the ones the gate will fail
@@ -220,6 +284,7 @@ export async function buildWorkQueue(token = process.env.SONAR_TOKEN) {
   });
 
   items.push(...findSecurityDebt());
+  items.push(...findStaleClaims());
   items.push(...findDocDrift());
 
   if (!tests.ok) {
