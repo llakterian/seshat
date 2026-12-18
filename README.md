@@ -31,7 +31,7 @@ The cache module is the package's performance layer. Its FileCache class keeps a
 
 The storage module is the package's persistence layer. Its Store class wraps a SQLite file and keeps the drift reports in a reports table. The save_report method persists a DriftReport, serializing its drifts to JSON, and returns the new row id. The load_reports method returns the stored reports, optionally filtered by module name, and count_reports says how many are stored, again optionally per module. The open_store helper opens a Store for a given path, and Store doubles as a context manager that closes the underlying connection on exit.
 
-It ships with a pytest suite of 39 tests at 98 percent coverage. The package deliberately keeps some real quality debt: an eval call in the report renderer, a SQL statement built by string formatting in the store, a swallowed exception in the analyzer, and an analyze method with eight parameters. That debt is the work the night crew is there to find and fix, and the point of the sample is that the gate judges real code rather than an empty repository.
+It ships with a pytest suite of 39 tests at 98 percent coverage. The package deliberately keeps some real quality debt: a swallowed exception in the analyzer, and an analyze method with eight parameters. That debt is the work the night crew is there to find and fix, and the point of the sample is that the gate judges real code rather than an empty repository.
 
 ## The night log
 
