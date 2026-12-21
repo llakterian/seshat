@@ -1,8 +1,16 @@
-# Night Shift submission, ready to paste
+# Night Shift submission, filed
 
-Everything the form asks for, already written out, so the submission is a
-copy and paste job whenever the form opens. The deadline is Wednesday 23
-December 2026, 11:59 PM IST.
+**Submitted 21 December 2026, 10:11 PM IST** through
+https://www.wemakedevs.org/hackathons/nightshift/submit. The confirmation
+page showed FILED BY Lakterian Sambu @llakterian, with Edit project and
+Withdraw project available until the deadline of 23 December, 11:59 PM IST.
+
+The submission included all ten answers: the project details, the Best tier
+for how the two tools work together, the morning report link, and both
+feedback answers. The social post links were left empty because no posts were
+made. Nothing is left to paste.
+
+## What was sent
 
 ## The submission
 
